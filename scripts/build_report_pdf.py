@@ -41,7 +41,7 @@ HEADINGS = [
     "6 开发过程中遇到的问题与解决方案", "7 不同版本产物与测试截图",
     "8 当前上线状态与阶段审计", "9 小组分工与量化贡献", "10 结论",
     "参考文献", "附录 A 关键复现命令", "附录 B 线上模型清单",
-    "附录 C 产出文档索引与在线资源", "附录 D 部署、测试、使用与数据集获取（检查者指南）",
+    "附录 C 产出文档索引与在线资源", "附录 D 部署、测试、使用与数据集获取",
 ]
 TOC_TITLES = [
     "1  引言", "2  数据集的选择与处理", "3  模型类型的选择",
@@ -96,7 +96,7 @@ def build_html(toc_pages: dict[str, int] | None) -> str:
                 r"<p>" + r"\s*".join(re.escape(t) for t in title.split()) + r"</p>"
             )
             key = re.sub(r"\s+", "", title)
-            page = toc_pages.get(key) or toc_pages.get(key + "（检查者指南）")
+            page = toc_pages.get(key)
             if page:
                 text = pattern_plain.sub(f"<p>{title}　…… {page}</p>", text, count=1)
     # 图/表与题注绑定，避免题注被分页到下一頁而图表留在上一页
