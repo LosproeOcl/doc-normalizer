@@ -382,7 +382,7 @@ def section_intro(doc):
         "项目周期只有两周（2026-11-25 至 12-09），数据规模有限，正式训练与演示固定在中央处理器上完成。"
         "这一口径需要与设备事实分开说明：立项约束 C-03 写的是“无图形处理器预算”，即不租用云端 GPU，"
         "并非团队没有 GPU。主训机是一台 Apple M6 Mac mini（12 核 CPU、12 核 GPU、16 GB 统一内存），"
-        "具备 MPS 加速能力；8 名成员的设备则分布在 Apple Silicon macOS（ARM64）、Windows 10/11（WSL2）"
+        "具备 MPS 加速能力；8 名成员的设备覆盖 Apple Silicon macOS（ARM64）、Windows 10/11（WSL2）"
         "与 Ubuntu（AMD64）三种环境。正式实验统一放进 linux/arm64 的 CPU 容器（4 vCPU、PyTorch CPU），"
         "原因有三点：部署目标 Server1 只有 2 vCPU、3.8 GB 内存且无 GPU，训练阶段就用同一算力类别验证"
         "模型可训练、可推理；CPU 容器是 8 人跨三种系统唯一共同的可复现口径；数据仅数百张、骨干为"
@@ -903,7 +903,7 @@ def section_versions(doc):
     )
     body(
         doc,
-        "训练设备的异质性直接决定了上表的口径。8 名成员分布在 macOS ARM64、Windows 10/11（WSL2）与"
+        "训练设备的异质性直接决定了上表的口径。8 名成员的设备覆盖 macOS ARM64、Windows 10/11（WSL2）与"
         "Ubuntu AMD64；主训机为 Apple M6 Mac mini（12 核 CPU、12 核 GPU、16 GB），但正式训练跑在"
         "linux/arm64 CPU 容器（4 vCPU、PyTorch 2.15 CPU），GPU 仅用于个人调试。选择 CPU 作为正式口径"
         "不是“没有 GPU”，而是三点约束的交集：立项 C-03 不租用云端 GPU；部署机 Server1 为 2 vCPU、"
