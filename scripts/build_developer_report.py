@@ -5,7 +5,7 @@ from pathlib import Path
 
 from docx import Document
 from docx.enum.section import WD_SECTION
-from docx.enum.table import WD_TABLE_ALIGNMENT
+from docx.enum.table import WD_CELL_VERTICAL_ALIGNMENT, WD_TABLE_ALIGNMENT
 from docx.enum.text import WD_ALIGN_PARAGRAPH
 from docx.oxml import OxmlElement
 from docx.oxml.ns import qn
@@ -141,7 +141,7 @@ def _header_bottom_border(cell) -> None:
     tc_pr.append(borders)
 
 
-def table(doc, headers, rows, cap, widths=None, font_size=10.5, align_center=True):
+def table(doc, headers, rows, cap, widths=None, font_size=9.5, align_center=True):
     caption(doc, cap, kind="表")
     table_obj = doc.add_table(rows=1, cols=len(headers))
     _three_line_borders(table_obj)
@@ -157,6 +157,10 @@ def table(doc, headers, rows, cap, widths=None, font_size=10.5, align_center=Tru
         paragraph = header_cells[index].paragraphs[0]
         paragraph.alignment = WD_ALIGN_PARAGRAPH.CENTER
         paragraph.paragraph_format.first_line_indent = Pt(0)
+        paragraph.paragraph_format.space_before = Pt(0)
+        paragraph.paragraph_format.space_after = Pt(0)
+        paragraph.paragraph_format.line_spacing = 1.0
+        header_cells[index].vertical_alignment = WD_CELL_VERTICAL_ALIGNMENT.CENTER
         run = paragraph.add_run(str(text))
         set_run_font(run, size=font_size, bold=True)
         _header_bottom_border(header_cells[index])
@@ -169,18 +173,30 @@ def table(doc, headers, rows, cap, widths=None, font_size=10.5, align_center=Tru
                 WD_ALIGN_PARAGRAPH.CENTER if align_center else WD_ALIGN_PARAGRAPH.LEFT
             )
             paragraph.paragraph_format.first_line_indent = Pt(0)
-            paragraph.paragraph_format.line_spacing = 1.15
+            paragraph.paragraph_format.space_before = Pt(0)
+            paragraph.paragraph_format.space_after = Pt(0)
+            paragraph.paragraph_format.line_spacing = 1.0
+            cells[index].vertical_alignment = WD_CELL_VERTICAL_ALIGNMENT.CENTER
             run = paragraph.add_run(str(text))
             set_run_font(run, size=font_size)
     for row_index, row in enumerate(table_obj.rows):
         tr_pr = row._tr.get_or_add_trPr()
         cant_split = OxmlElement("w:cantSplit")
         tr_pr.append(cant_split)
-        if row_index < len(table_obj.rows) - 1:
+        if row_index == 0:
             for cell in row.cells:
                 for paragraph in cell.paragraphs:
                     paragraph.paragraph_format.keep_with_next = True
     table_obj.autofit = False
+    # 统一单元格内边距与垂直居中，压缩行高
+    tbl_pr = table_obj._tbl.tblPr
+    cell_mar = OxmlElement("w:tblCellMar")
+    for side, width in (("top", 8), ("left", 70), ("bottom", 8), ("right", 70)):
+        node = OxmlElement(f"w:{side}")
+        node.set(qn("w:w"), str(width))
+        node.set(qn("w:type"), "dxa")
+        cell_mar.append(node)
+    tbl_pr.insert_element_before(cell_mar, "w:tblLook", "w:tblCaption", "w:tblDescription")
     if widths:
         # 控制总宽不超过版心 15.6 cm，并写入 tblGrid，避免长 URL 把表格撑出页面
         total = sum(widths)
@@ -198,7 +214,10 @@ def table(doc, headers, rows, cap, widths=None, font_size=10.5, align_center=Tru
         tbl_w.set(qn("w:w"), str(int(round(sum(scaled) * 567))))
         tbl_w.set(qn("w:type"), "dxa")
         tbl_pr.append(tbl_w)
-    doc.add_paragraph().paragraph_format.space_after = Pt(2)
+    spacer = doc.add_paragraph()
+    spacer.paragraph_format.space_before = Pt(0)
+    spacer.paragraph_format.space_after = Pt(2)
+    spacer.paragraph_format.line_spacing = Pt(4)
 
 
 def add_page_number(paragraph):
@@ -856,7 +875,6 @@ def section_architecture(doc):
         "表 7  双路径拉正的分工",
         widths=[2.6, 4.0, 5.2, 5.0],
     )
-    doc.add_page_break()
     figure(
         doc,
         "rectify_scan_ppt.png",
@@ -1127,7 +1145,7 @@ def section_problems(doc):
         ],
         "表 11  主要问题、解决方案与验证证据",
         widths=[1.8, 5.5, 6.5, 4.2],
-        font_size=9.2,
+        font_size=9.0,
     )
 
     heading(doc, "6.1  数据问题：泄漏、缺失与标签噪声", 2)
@@ -1227,25 +1245,30 @@ def section_screenshots(doc):
         doc,
         "record_early_a1.png",
         "图 13(a)  训练集四角标注页：IMG_0154，退回原因“只用 PPT 白色区域”，教室人物已像素化",
-        14.2,
+        12.5,
     )
     figure(
         doc,
         "record_early_a2.png",
         "图 13(b)  训练集标签校正页：合同样张的姓名、金额与地址已像素化",
-        14.2,
+        12.5,
+    )
+    body(
+        doc,
+        "图 13(b) 的校正页保留合同样张的原始版面，仅对姓名、金额与地址做像素化；右侧显示当前标签、"
+        "快捷操作与样本编号，便于逐张复核并保留操作记录。"
     )
     figure(
         doc,
         "record_early_a3.png",
         "图 13(c)  标注检查页：按成员/状态筛选；图中的隐私信息已像素化",
-        14.2,
+        12.5,
     )
     figure(
         doc,
         "record_early_a4.png",
         "图 13(d)  早期批量队列：3 张 PPT 文字的逐张完成状态、三栏结果与导出入口",
-        14.2,
+        12.5,
     )
     body(
         doc,
@@ -1265,19 +1288,19 @@ def section_screenshots(doc):
         doc,
         "record_early_b1.png",
         "图 13(e)  早期单图分析 1：PPT 文字，原图/矫正图/扫描件三栏",
-        14.2,
+        12.5,
     )
     figure(
         doc,
         "record_early_b2.png",
         "图 13(f)  早期偏度样本：标注为“不达预期”；扫描件左上角的敏感信息已像素化",
-        14.2,
+        12.5,
     )
     figure(
         doc,
         "record_early_b3.png",
         "图 13(g)  早期单图分析 2：纸质文字，四角与扫描件",
-        14.2,
+        12.5,
     )
     body(
         doc,
@@ -1369,7 +1392,7 @@ def section_status(doc):
             ["PPT 分支（验证）", "95.24%（20/21）", "exp-cnn-ppt-v5"],
             ["纸质分支（验证）", "76.67%（23/30）", "paper-cnn-v5-s45/s47 二模型集成"],
             ["线上入口", "见 §4.5", "Nginx Basic Auth；容器 t06-web"],
-            ["Server1 规格", "2 vCPU / 3.8 GB / 无 GPU", "Ubuntu 22.04；常驻内存约 570 MB"],
+            ["Server1 规格", "2 vCPU / 3.8 GB", "Ubuntu 22.04；无 GPU；常驻约 570 MB"],
         ],
         "表 13  当前部署信息与 v5 验证集指标",
         widths=[4.5, 4.5, 6.0],
@@ -1454,7 +1477,7 @@ def section_status(doc):
         ],
         "表 16  v5 测试集构成（来源 × 载体 × 内容）",
         widths=[3.0, 2.2, 2.2, 3.0, 3.0, 1.8],
-        font_size=9.5,
+        font_size=9.0,
     )
     body(
         doc,
@@ -1695,7 +1718,7 @@ def appendix(doc):
         ],
         "表 B1  线上模型清单（v5）",
         widths=[3.0, 8.5, 4.5],
-        font_size=9.5,
+        font_size=9.0,
         align_center=False,
     )
     body(
@@ -1763,7 +1786,7 @@ def appendix_c(doc):
         ],
         "表 C2  在线资源与成员主页",
         widths=[4.2, 10.8],
-        font_size=9.5,
+        font_size=9.0,
         align_center=False,
     )
 
@@ -1860,7 +1883,7 @@ def appendix_d(doc):
         ],
         "表 D1  自采数据集 Release 信息与获取命令",
         widths=[2.6, 12.0],
-        font_size=9.2,
+        font_size=9.0,
         align_center=False,
     )
     body(doc, "下载与解压命令：")

@@ -21,16 +21,19 @@ PDF = ROOT / "docs/16-开发历程报告.pdf"
 CHROME = "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
 
 CSS = """
-table { border-collapse: collapse; border-top: 1.6pt solid #000; border-bottom: 1.6pt solid #000; margin: 8px auto; }
+table { border-collapse: collapse; border-top: 1.6pt solid #000; border-bottom: 1.6pt solid #000; margin: 4px auto; }
+thead { display: table-header-group; }
 thead th { border-bottom: 0.8pt solid #000 !important; }
-th, td { border: none !important; padding: 3px 8px; word-break: normal; overflow-wrap: break-word; }
+th, td { border: none !important; padding: 2px 5px; word-break: normal; overflow-wrap: break-word; vertical-align: middle; line-height: 1.15; }
+td p, th p { margin: 0; line-height: 1.15; }
 table { width: 100%; max-width: 100%; table-layout: fixed; }
 tr { border: none !important; page-break-inside: avoid; break-inside: avoid; }
 p, li, td, th { text-align: left !important; }
 code, pre { white-space: pre-wrap; word-break: break-all; }
 blockquote { margin: 0; padding: 0; border: none; }
 .toc p { margin: 0; line-height: 1.2; }
-.figure-block, .table-block { break-inside: avoid; page-break-inside: avoid; }
+.figure-block { break-inside: avoid; page-break-inside: avoid; }
+.table-block { break-inside: auto; page-break-inside: auto; }
 .figure-block p:first-child, .table-block p:first-child { break-after: avoid; page-break-after: avoid; }
 """
 
@@ -81,14 +84,6 @@ def build_html(toc_pages: dict[str, int] | None) -> str:
         text = text[:intro_index] + "</div>\n" + text[intro_index:]
         insert_at = toc_index + len(toc_head)
         text = text[:insert_at] + '<div class="toc">' + text[insert_at:]
-    # 在指定大图前强制分页，避免被上一页表格挤到页底裁切
-    for caption in ["图 9", "图 13(h)", "图 20"]:
-        caption_index = text.find(f"<p>{caption}")
-        if caption_index == -1:
-            continue
-        image_index = text.rfind("<p><img", 0, caption_index)
-        if image_index != -1:
-            text = text[:image_index] + BREAK + text[image_index:]
     if toc_pages:
         for title in TOC_TITLES:
             pattern = tokens_pattern(title, wrapper="span")
