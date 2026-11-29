@@ -445,7 +445,7 @@ function showResult(result) {
       : [];
   $("rectified").hidden = false;
   $("scan").hidden = false;
-  $("pdf-current").disabled = false;
+  syncPdfButtons();
   $("result-card").classList.remove("hidden");
   const hasAlternate = Boolean(result.opencv_view_available);
   $("view-toggle").classList.toggle("hidden", !hasAlternate);
@@ -512,10 +512,9 @@ function syncBatchSelection() {
   state.batchResults = state.batchFiles
     .filter((item) => item.result)
     .map((item) => item.result);
-  const selected = selectedResults();
-  $("pdf-all").disabled = state.batchResults.length === 0;
-  $("pdf-selected").disabled = selected.length === 0;
-  $("batch-selected").textContent = `已选 ${selected.length} 张`;
+  syncPdfButtons();
+  const checked = state.batchFiles.filter((item) => item.selected).length;
+  $("batch-selected").textContent = `已选 ${checked} 张`;
   const max = Math.max(state.batchFiles.length, 1);
   for (const id of ["pdf-range-start", "pdf-range-end"]) {
     const input = $(id);
@@ -741,19 +740,38 @@ async function downloadBlob(url, options, filename) {
   setTimeout(() => URL.revokeObjectURL(objectUrl), 1000);
 }
 
-async function downloadCurrentPdf() {
-  if (!state.result) return;
+let pdfExporting = false;
+
+function syncPdfButtons() {
+  $("pdf-current").disabled = pdfExporting || !state.result;
+  $("pdf-all").disabled = pdfExporting || state.batchResults.length === 0;
+  $("pdf-selected").disabled = pdfExporting || selectedResults().length === 0;
+}
+
+async function exportPdf(url, options, filename, count) {
+  if (pdfExporting) return;
+  pdfExporting = true;
+  syncPdfButtons();
   try {
     setStatus("生成 PDF…");
-    await downloadBlob(
-      `/api/pdf/${state.result.result_id}?mode=${$("pdf-mode").value}&view=${state.displayMode}`,
-      {},
-      "document.pdf"
-    );
-    setStatus("PDF 已生成。");
+    await downloadBlob(url, options, filename);
+    setStatus(`PDF 已生成（${count} 页）。`);
   } catch (error) {
     setStatus(error.message, true);
+  } finally {
+    pdfExporting = false;
+    syncPdfButtons();
   }
+}
+
+async function downloadCurrentPdf() {
+  if (!state.result) return;
+  return exportPdf(
+    `/api/pdf/${state.result.result_id}?mode=${$("pdf-mode").value}&view=${state.displayMode}`,
+    {},
+    "document.pdf",
+    1
+  );
 }
 
 async function downloadResultsPdf(results, filename) {
@@ -761,30 +779,30 @@ async function downloadResultsPdf(results, filename) {
     setStatus("没有可导出的已完成结果。", true);
     return;
   }
-  try {
-    setStatus("生成 PDF…");
-    await downloadBlob(
-      "/api/pdf",
-      {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          result_ids: results.map((result) => result.result_id),
-          mode: $("pdf-mode").value,
-          view: state.displayMode,
-        }),
-      },
-      filename
-    );
-    setStatus(`PDF 已生成（${results.length} 页）。`);
-  } catch (error) {
-    setStatus(error.message, true);
-  }
+  return exportPdf(
+    "/api/pdf",
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        result_ids: results.map((result) => result.result_id),
+        mode: $("pdf-mode").value,
+        view: state.displayMode,
+      }),
+    },
+    filename,
+    results.length
+  );
 }
 
 function calibrationGate(items) {
   if (!items.length) {
     setStatus("没有可导出的已完成结果。", true);
+    return false;
+  }
+  const unfinished = items.filter((item) => !item.result);
+  if (unfinished.length) {
+    setStatus(`还有 ${unfinished.length} 张图片未完成分析，请先完成分析。`, true);
     return false;
   }
   const missing = items.filter((item) => !item.calibrated);
@@ -799,7 +817,7 @@ function calibrationGate(items) {
 }
 
 async function downloadSelectedPdf() {
-  const items = state.batchFiles.filter((item) => item.selected && item.result);
+  const items = state.batchFiles.filter((item) => item.selected);
   if (!calibrationGate(items)) return;
   return downloadResultsPdf(
     items.map((item) => item.result),
@@ -808,7 +826,7 @@ async function downloadSelectedPdf() {
 }
 
 async function downloadAllPdf() {
-  const items = state.batchFiles.filter((item) => item.result);
+  const items = state.batchFiles;
   if (!calibrationGate(items)) return;
   return downloadResultsPdf(
     items.map((item) => item.result),
