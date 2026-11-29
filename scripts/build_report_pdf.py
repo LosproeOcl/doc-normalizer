@@ -23,7 +23,7 @@ CHROME = "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
 CSS = """
 table { border-collapse: collapse; border-top: 1.6pt solid #000; border-bottom: 1.6pt solid #000; margin: 8px auto; }
 thead th { border-bottom: 0.8pt solid #000 !important; }
-th, td { border: none !important; padding: 3px 8px; word-break: break-all; overflow-wrap: anywhere; }
+th, td { border: none !important; padding: 3px 8px; word-break: normal; overflow-wrap: break-word; }
 table { width: 100%; max-width: 100%; table-layout: fixed; }
 tr { border: none !important; page-break-inside: avoid; break-inside: avoid; }
 p, li, td, th { text-align: left !important; }
@@ -82,7 +82,7 @@ def build_html(toc_pages: dict[str, int] | None) -> str:
         insert_at = toc_index + len(toc_head)
         text = text[:insert_at] + '<div class="toc">' + text[insert_at:]
     # 在指定大图前强制分页，避免被上一页表格挤到页底裁切
-    for caption in ["图 9", "图 13(b)", "图 13(c)", "图 20"]:
+    for caption in ["图 9", "图 13(h)", "图 20"]:
         caption_index = text.find(f"<p>{caption}")
         if caption_index == -1:
             continue
