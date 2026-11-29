@@ -112,3 +112,45 @@ def test_empty_prediction_rejected():
     classifier = CnnClassifier(pretrained=False)
     with pytest.raises(CnnError, match="为空"):
         classifier.predict_proba([])
+
+
+def test_predict_proba_tta_none_matches_default():
+    # 破坏方式：显式 none 与默认路径不一致会让冻结评估口径产生漂移
+    classifier = CnnClassifier(pretrained=False)
+    images = make_images(2)
+    assert np.allclose(
+        classifier.predict_proba(images),
+        classifier.predict_proba(images, tta="none"),
+    )
+
+
+@pytest.mark.parametrize("tta", ["scales", "crops", "all"])
+def test_predict_proba_tta_shape_and_normalization(tta):
+    # 破坏方式：TTA 概率未按变体平均会让输出不再是合法概率分布
+    classifier = CnnClassifier(pretrained=False)
+    probabilities = classifier.predict_proba(make_images(2), tta=tta)
+    assert probabilities.shape == (2, len(CLASSES))
+    assert np.isfinite(probabilities).all()
+    assert np.allclose(probabilities.sum(axis=1), 1.0, atol=1e-5)
+
+
+def test_tta_variants_match_eval_script():
+    # 破坏方式：网页 TTA 与评估脚本 TTA 口径分裂会让线上收益无法复现
+    try:
+        from scripts.eval_cnn import variants
+    except ImportError:
+        pytest.skip("评估脚本不可导入")
+    classifier = CnnClassifier(pretrained=False)
+    image = make_images(1)[0]
+    assert torch.allclose(
+        classifier._variants(image, "all"),
+        variants(image, classifier.input_size, "all"),
+        atol=1e-6,
+    )
+
+
+def test_invalid_tta_rejected():
+    # 破坏方式：非法策略静默回退会让配置错误难以发现
+    classifier = CnnClassifier(pretrained=False)
+    with pytest.raises(CnnError, match="TTA"):
+        classifier.predict_proba(make_images(1), tta="flip")

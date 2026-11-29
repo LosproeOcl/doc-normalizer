@@ -31,6 +31,7 @@
 | `classify.backbone` | 深度模型骨干名称 |
 | `classify.input_size` | 深度模型输入尺寸 |
 | `classify.low_conf_threshold` | 低置信度阈值 |
+| `classify.infer_tta` | 推理期 TTA 策略，取值为 `none`、`scales`、`crops` 或 `all`，默认 `none` |
 | `privacy.enabled` | 历史配置，D-01 后固定为 `false` |
 | `privacy.face_detector` | 人脸检测器，取值为 `yunet` 或 `haar` |
 | `privacy.qr_detector` | 二维码检测器，取值为 `opencv`，备选 `zxing` |

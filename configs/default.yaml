@@ -59,6 +59,7 @@ classify:
   lr_stage2: 0.0001
   early_stop_patience: 5
   low_conf_threshold: 0.55
+  infer_tta: none          # none | scales | crops | all；默认 none 保持 v5 一次性评估口径
   augmentation:
     random_perspective: 0.2
     rotation_deg: 10

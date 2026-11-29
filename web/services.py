@@ -55,6 +55,8 @@ MODEL_ENV = "DOCNORM_CLASSIC_MODEL"
 CARRIER_GATE_ENV = "DOCNORM_CARRIER_GATE"
 GATE_THRESHOLD_ENV = "DOCNORM_GATE_THRESHOLD"
 GATE_TTA_ENV = "DOCNORM_GATE_TTA"
+CNN_TTA_ENV = "DOCNORM_CNN_TTA"
+CNN_TTA_VALUES = ("none", "scales", "crops", "all")
 PAPER_MODELS_ENV = "DOCNORM_PAPER_MODELS"
 PPT_MODEL_ENV = "DOCNORM_PPT_MODEL"
 QUAD_POLICY_ENV = "DOCNORM_QUAD_POLICY"
@@ -265,6 +267,17 @@ def _gate_tta_enabled() -> bool:
     return bool(CONFIG.get("web", {}).get("gate_tta", False))
 
 
+def _cnn_tta() -> str:
+    """内容分类的推理期 TTA 策略；默认 none，保持冻结评估口径。"""
+    value = os.environ.get(CNN_TTA_ENV)
+    if value is None:
+        value = str(CONFIG.get("classify", {}).get("infer_tta", "none"))
+    value = value.strip().lower()
+    if value in {"0", "false", "off", "no"}:
+        return "none"
+    return value if value in CNN_TTA_VALUES else "none"
+
+
 def _gate_margin() -> float:
     return float(CONFIG.get("web", {}).get("gate_margin", 0.15))
 
@@ -408,6 +421,7 @@ def model_status() -> dict:
         "routing_ready": bool(carrier and paper and ppt),
         "gate_threshold": _gate_threshold(),
         "gate_tta": _gate_tta_enabled(),
+        "cnn_tta": _cnn_tta(),
     }
 
 
@@ -478,12 +492,15 @@ def _classic_scores(array: np.ndarray) -> tuple[str, dict[str, float]] | None:
 
 @torch.no_grad()
 def _cnn_scores(
-    models: list[CnnClassifier], array: np.ndarray
+    models: list[CnnClassifier], array: np.ndarray, *, tta: str = "none"
 ) -> tuple[str, dict[str, float]]:
     total = torch.zeros(1, len(CNN_CLASSES))
     for model in models:
-        tensor = model._prepare(array).unsqueeze(0)
-        total += torch.softmax(model.model(tensor), dim=1)
+        if tta == "none":
+            tensor = model._prepare(array).unsqueeze(0)
+            total += torch.softmax(model.model(tensor), dim=1)
+        else:
+            total += torch.from_numpy(model.predict_proba([array], tta=tta))
     probabilities = (total / len(models))[0].cpu().numpy()
     scores = {
         name: float(probabilities[index]) for index, name in enumerate(CNN_CLASSES)
@@ -519,15 +536,16 @@ def _classify(
     branch = "classic-svm"
 
     routed = None
+    tta = _cnn_tta()
     if carrier == "paper":
         models = _paper_models()
         if models:
-            routed = _cnn_scores(models, array)
+            routed = _cnn_scores(models, array, tta=tta)
             branch = f"paper-cnn-ensemble-{len(models)}"
     elif carrier == "ppt":
         model = _ppt_model()
         if model is not None:
-            routed = _cnn_scores([model], array)
+            routed = _cnn_scores([model], array, tta=tta)
             branch = "ppt-cnn"
 
     if routed is None:

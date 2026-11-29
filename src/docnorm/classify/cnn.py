@@ -9,6 +9,7 @@ import cv2
 import numpy as np
 import torch
 import torch.nn as nn
+from PIL import Image
 from torch.utils.data import DataLoader
 from torchvision import models, transforms
 
@@ -17,6 +18,7 @@ SUPPORTED_BACKBONES = (
     "mobilenet_v3_large",
     "efficientnet_b0",
 )
+VALID_TTA = ("none", "scales", "crops", "all")
 CLASSES = ("text", "formula")
 IMAGENET_MEAN = (0.485, 0.456, 0.406)
 IMAGENET_STD = (0.229, 0.224, 0.225)
@@ -34,6 +36,18 @@ def _weights(backbone: str, pretrained: bool):
     if backbone == "mobilenet_v3_large":
         return models.MobileNet_V3_Large_Weights.IMAGENET1K_V1
     return models.EfficientNet_B0_Weights.IMAGENET1K_V1
+
+
+def _center_transform(pil: Image.Image, resize_to: int, size: int) -> torch.Tensor:
+    """与 scripts/eval_cnn.py 的多尺度预处理保持一致。"""
+    return transforms.Compose(
+        [
+            transforms.Resize(resize_to),
+            transforms.CenterCrop(size),
+            transforms.ToTensor(),
+            transforms.Normalize(IMAGENET_MEAN, IMAGENET_STD),
+        ]
+    )(pil)
 
 
 def build_model(
@@ -100,6 +114,33 @@ class CnnClassifier:
         if image.ndim == 2:
             image = cv2.cvtColor(image, cv2.COLOR_GRAY2BGR)
         return self.transform(cv2.cvtColor(image, cv2.COLOR_BGR2RGB))
+
+    def _variants(self, image: np.ndarray, tta: str) -> torch.Tensor:
+        """返回 (V, 3, H, W) 的 TTA 张量，策略与 eval_cnn.py::variants 一致。"""
+        if tta not in VALID_TTA:
+            raise CnnError(f"不支持的 TTA 策略: {tta}")
+        if tta == "none":
+            return self._prepare(image).unsqueeze(0)
+        if image.ndim == 2:
+            image = cv2.cvtColor(image, cv2.COLOR_GRAY2BGR)
+        pil = Image.fromarray(cv2.cvtColor(image, cv2.COLOR_BGR2RGB))
+        size = self.input_size
+        tensors: list[torch.Tensor] = []
+        if tta in {"scales", "all"}:
+            for scale in (1.0, 256 / 224, 288 / 224):
+                tensors.append(
+                    _center_transform(pil, int(round(size * scale)), size)
+                )
+        if tta in {"crops", "all"}:
+            base = transforms.Resize(int(round(size * 256 / 224)))(pil)
+            to_tensor = transforms.Compose(
+                [
+                    transforms.ToTensor(),
+                    transforms.Normalize(IMAGENET_MEAN, IMAGENET_STD),
+                ]
+            )
+            tensors.extend(to_tensor(crop) for crop in transforms.FiveCrop(size)(base))
+        return torch.stack(tensors)
 
     def fit(
         self,
@@ -218,17 +259,30 @@ class CnnClassifier:
         return loss_total / max(total, 1), correct / max(total, 1)
 
     @torch.no_grad()
-    def predict_proba(self, images: Sequence[np.ndarray]) -> np.ndarray:
-        """对 BGR 图像列表输出两类概率。"""
+    def predict_proba(
+        self, images: Sequence[np.ndarray], *, tta: str = "none"
+    ) -> np.ndarray:
+        """对 BGR 图像列表输出两类概率；tta 默认关闭，保持原评估口径。"""
         if len(images) == 0:
             raise CnnError("图像列表为空")
-        batch = torch.stack([self._prepare(image) for image in images]).to(self.device)
+        if tta not in VALID_TTA:
+            raise CnnError(f"不支持的 TTA 策略: {tta}")
         self.model.eval()
-        probabilities = torch.softmax(self.model(batch), dim=1).cpu().numpy()
-        return probabilities
+        if tta == "none":
+            batch = torch.stack([self._prepare(image) for image in images]).to(self.device)
+            return torch.softmax(self.model(batch), dim=1).cpu().numpy()
+        outputs = []
+        for image in images:
+            variants = self._variants(image, tta).to(self.device)
+            outputs.append(
+                torch.softmax(self.model(variants), dim=1).mean(dim=0).cpu().numpy()
+            )
+        return np.stack(outputs)
 
-    def predict(self, images: Sequence[np.ndarray]) -> np.ndarray:
-        probabilities = self.predict_proba(images)
+    def predict(
+        self, images: Sequence[np.ndarray], *, tta: str = "none"
+    ) -> np.ndarray:
+        probabilities = self.predict_proba(images, tta=tta)
         return np.asarray([CLASSES[index] for index in probabilities.argmax(axis=1)])
 
     def save(self, path: Path) -> None:
