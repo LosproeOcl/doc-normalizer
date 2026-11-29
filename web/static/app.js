@@ -28,6 +28,9 @@ const state = {
   reviewTotal: 0,
   batchFiles: [],
   batchResults: [],
+  batchRunning: false,
+  batchStopRequested: false,
+  cameraAvailable: true,
   displayMode: localStorage.getItem("t06-display-mode") || "quad",
 };
 
@@ -74,6 +77,8 @@ const I18N = {
     drop: "也可以把图片拖到这里。支持相册多选或连续拍照，单张最大 15 MB；可重复点击继续添加。",
     analyze: "分析队列",
     clear: "清空队列",
+    stop: "处理完当前图片后停止",
+    stopping: "正在停止…",
     apply: "应用四角",
     cap_original: "原图与四角。拖动控制点，或在框内拖动整体移动；未检出时点击四个顶点，顺序不限。",
     cap_rect: "矫正结果（点击放大）",
@@ -132,6 +137,8 @@ const I18N = {
     drop: "You can also drop images here. Multi-select or take photos; max 15 MB each.",
     analyze: "Analyze queue",
     clear: "Clear queue",
+    stop: "Stop after current image",
+    stopping: "Stopping…",
     apply: "Apply corners",
     cap_original: "Original image and corners. Drag a point or the box; if no corners are detected, click four vertices in any order.",
     cap_rect: "Rectified result (click to enlarge)",
@@ -200,6 +207,7 @@ function applyLanguage(lang) {
   setText("#drop-zone p", t.drop);
   setText("#analyze-btn", t.analyze);
   setText("#clear-batch", t.clear);
+  updateBatchControls();
   setText("#apply-corners", t.apply);
   const caps = document.querySelectorAll(".stages figcaption");
   if (caps.length >= 3) {
@@ -481,6 +489,7 @@ function showResult(result) {
 
   const image = new Image();
   image.onload = () => {
+    if (state.result?.result_id !== result.result_id) return;
     state.image = image;
     drawCanvas();
   };
@@ -548,7 +557,7 @@ function renderBatch() {
           item.calibrated ? " · 已校准" : item.result ? " · 待校准" : ""
         }</div>
       </div>
-      <button type="button" class="batch-remove">移除</button>`;
+      <button type="button" class="batch-remove" ${state.batchRunning ? "disabled" : ""}>移除</button>`;
     card.classList.toggle(
       "active",
       Boolean(
@@ -582,6 +591,47 @@ function renderBatch() {
   $("batch-stats").textContent =
     `队列 ${state.batchFiles.length} 张，已完成 ${done} 张，已校准 ${calibrated} 张`;
   syncBatchSelection();
+  updateBatchControls();
+}
+
+function updateBatchControls() {
+  const running = state.batchRunning;
+  $("analyze-btn").disabled = running || !state.batchFiles.some((item) => !item.result);
+  for (const id of ["clear-batch", "pick-files", "file-input", "camera-input", "rectify"]) {
+    $(id).disabled = running;
+  }
+  $("camera-btn").disabled = running || !state.cameraAvailable;
+  const stop = $("stop-batch");
+  stop.classList.toggle("hidden", !running);
+  stop.disabled = state.batchStopRequested;
+  stop.textContent = I18N[state.lang][state.batchStopRequested ? "stopping" : "stop"];
+  $("drop-zone").setAttribute("aria-disabled", String(running));
+}
+
+function updateBatchProgress(processed, total) {
+  $("batch-progress").classList.remove("hidden");
+  $("batch-progress-value").max = total;
+  $("batch-progress-value").value = processed;
+  $("batch-progress-label").textContent = `${processed} / ${total}`;
+}
+
+function resetCurrentResult() {
+  state.result = null;
+  state.image = null;
+  state.quad = [];
+  state.pending = [];
+  state.dragging = -1;
+  state.moving = false;
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  for (const id of ["rectified", "scan"]) {
+    $(id).hidden = true;
+    $(id).removeAttribute("src");
+  }
+  $("result-card").classList.add("hidden");
+  $("view-toggle").classList.add("hidden");
+  $("pdf-current").disabled = true;
+  $("apply-corners").disabled = true;
+  closeImageModal();
 }
 
 const MAX_UPLOAD_BYTES = 15 * 1024 * 1024;
@@ -594,6 +644,10 @@ function isImageFile(file) {
 }
 
 function addFiles(fileList) {
+  if (state.batchRunning) {
+    setStatus(state.lang === "en" ? "Stop the queue before adding images." : "请先停止队列，再添加图片。", true);
+    return;
+  }
   const images = [...fileList].filter(isImageFile);
   if (!images.length) {
     setStatus("请选择图片文件。", true);
@@ -621,6 +675,7 @@ function addFiles(fileList) {
       selected: false,
     });
   }
+  $("batch-progress").classList.add("hidden");
   renderBatch();
   const notes = [`已加入 ${accepted.length} 张图片`];
   if (oversized.length) notes.push(`跳过 ${oversized.length} 张超过 15 MB 的图片`);
@@ -631,13 +686,19 @@ function addFiles(fileList) {
 }
 
 function removeBatch(id) {
+  if (state.batchRunning) return;
   const item = state.batchFiles.find((entry) => entry.id === id);
   if (item && item.url.startsWith("blob:")) URL.revokeObjectURL(item.url);
   state.batchFiles = state.batchFiles.filter((entry) => entry.id !== id);
+  if (item?.result && state.result?.result_id === item.result.result_id) {
+    resetCurrentResult();
+  }
+  $("batch-progress").classList.add("hidden");
   renderBatch();
 }
 
 function clearBatch() {
+  if (state.batchRunning) return;
   state.batchFiles.forEach((item) => {
     if (item.url.startsWith("blob:")) URL.revokeObjectURL(item.url);
   });
@@ -648,7 +709,10 @@ function clearBatch() {
   }
   $("pdf-range-start").value = "1";
   $("pdf-range-end").value = "1";
+  resetCurrentResult();
+  $("batch-progress").classList.add("hidden");
   renderBatch();
+  setStatus(state.lang === "en" ? "Queue cleared." : "队列已清空。");
 }
 
 function selectRange() {
@@ -683,21 +747,24 @@ function clearSelection() {
 }
 
 async function analyzeBatch() {
-  const button = $("analyze-btn");
-  button.disabled = true;
-  state.batchFiles.forEach((item) => {
+  if (state.batchRunning) return;
+  const pending = state.batchFiles.filter((item) => !item.result);
+  if (!pending.length) return;
+  state.batchRunning = true;
+  state.batchStopRequested = false;
+  pending.forEach((item) => {
     item.status = "待分析";
     item.error = "";
-    item.result = null;
-    item.calibrated = false;
   });
-  state.batchResults = [];
+  updateBatchProgress(0, pending.length);
   let completed = 0;
+  let processed = 0;
   try {
-    for (const item of state.batchFiles) {
+    for (const item of pending) {
+      if (state.batchStopRequested) break;
       item.status = "处理中";
       renderBatch();
-      setStatus(`批量处理中 ${completed + 1}/${state.batchFiles.length}：${item.file.name}`);
+      setStatus(`批量处理中 ${processed + 1}/${pending.length}：${item.file.name}`);
       try {
         const form = new FormData();
         form.append("file", item.file);
@@ -711,17 +778,29 @@ async function analyzeBatch() {
         item.status = "失败";
         item.error = error.message;
       }
+      processed += 1;
+      updateBatchProgress(processed, pending.length);
       renderBatch();
     }
-    if (completed) {
-      setStatus(`批量完成：${completed}/${state.batchFiles.length} 张。`, completed !== state.batchFiles.length);
+    if (state.batchStopRequested && processed < pending.length) {
+      setStatus(state.lang === "en"
+        ? `Queue stopped: ${processed}/${pending.length}. Resume to process pending images.`
+        : `队列已停止，已处理 ${processed}/${pending.length} 张，可继续分析未完成项。`);
+    } else if (completed) {
+      setStatus(`批量完成：${completed}/${pending.length} 张。`, completed !== pending.length);
     } else {
       setStatus("批量处理失败。", true);
     }
   } finally {
-    button.disabled = false;
+    state.batchRunning = false;
     renderBatch();
   }
+}
+
+function stopBatch() {
+  state.batchStopRequested = true;
+  updateBatchControls();
+  setStatus(state.lang === "en" ? "Stopping after the current image." : "当前图片处理完后停止。");
 }
 
 async function downloadBlob(url, options, filename) {
@@ -1455,6 +1534,7 @@ function bindUI() {
     if (event.target === $("image-modal")) closeImageModal();
   });
   $("clear-batch").addEventListener("click", clearBatch);
+  $("stop-batch").addEventListener("click", stopBatch);
   $("pdf-current").addEventListener("click", downloadCurrentPdf);
   $("pdf-selected").addEventListener("click", downloadSelectedPdf);
   $("pdf-all").addEventListener("click", downloadAllPdf);
@@ -1552,10 +1632,13 @@ async function setupDeviceButtons() {
     $("camera-btn").disabled = true;
     $("camera-btn").title = "未检测到摄像头";
   }
+  state.cameraAvailable = hasCamera;
+  updateBatchControls();
 }
 
 const queryLang = new URLSearchParams(location.search).get("lang");
 bindUI();
+renderBatch();
 setupDeviceButtons();
 applyLanguage(queryLang || localStorage.getItem("t06-lang") || "zh");
 loadHealth().then(() => {

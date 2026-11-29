@@ -228,6 +228,23 @@ button:disabled {
   -webkit-overflow-scrolling: touch;
 }
 
+.batch-progress {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 10px 0;
+}
+
+.batch-progress progress {
+  width: min(280px, 60%);
+  height: 8px;
+  accent-color: var(--link);
+}
+
+.drop-zone[aria-disabled="true"] {
+  opacity: 0.6;
+}
+
 .batch-item {
   flex: 0 0 160px;
   min-width: 0;

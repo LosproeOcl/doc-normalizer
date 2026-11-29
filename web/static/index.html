@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>文档矫正与分类</title>
   <link rel="icon" href="/static/favicon.svg" />
-  <link rel="stylesheet" href="/static/style.css?v=20261129c" />
+  <link rel="stylesheet" href="/static/style.css?v=20261129-queue" />
 </head>
 <body>
   <header class="site-header">
@@ -66,7 +66,12 @@
       <div class="toolbar">
         <label><input id="rectify" type="checkbox" checked /> <span id="rectify-label">拉正</span></label>
         <button id="analyze-btn" class="primary">分析队列</button>
+        <button id="stop-batch" type="button" class="hidden">处理完当前图片后停止</button>
         <span id="status" class="hint"></span>
+      </div>
+      <div id="batch-progress" class="batch-progress hidden">
+        <progress id="batch-progress-value" value="0" max="1" aria-label="Queue progress"></progress>
+        <span id="batch-progress-label" class="hint" aria-live="polite"></span>
       </div>
 
       <div class="stages">
@@ -341,6 +346,6 @@
     <a href="https://github.com/LosproeOcl/doc-normalizer" target="_blank" rel="noopener noreferrer">GitHub 仓库</a>
   </footer>
 
-  <script type="module" src="/static/app.js?v=20261129c"></script>
+  <script type="module" src="/static/app.js?v=20261129-queue"></script>
 </body>
 </html>

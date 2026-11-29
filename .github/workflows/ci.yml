@@ -15,6 +15,18 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  frontend:
+    name: 前端队列测试
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - run: node --check web/static/app.js
+      - run: node --test tests/frontend/*.test.cjs
+
   test:
     name: 数据层与工具测试
     runs-on: ubuntu-latest
