@@ -55,6 +55,8 @@ MODEL_ENV = "DOCNORM_CLASSIC_MODEL"
 CARRIER_GATE_ENV = "DOCNORM_CARRIER_GATE"
 GATE_THRESHOLD_ENV = "DOCNORM_GATE_THRESHOLD"
 GATE_TTA_ENV = "DOCNORM_GATE_TTA"
+GATE_MARGIN_ENV = "DOCNORM_GATE_MARGIN"
+BRANCH_LOW_CONF_ENV = "DOCNORM_BRANCH_LOW_CONFIDENCE"
 CNN_TTA_ENV = "DOCNORM_CNN_TTA"
 CNN_TTA_VALUES = ("none", "scales", "crops", "all")
 PAPER_MODELS_ENV = "DOCNORM_PAPER_MODELS"
@@ -253,11 +255,22 @@ def _model_path() -> Path | None:
     return candidates[-1] if candidates else None
 
 
+def _bounded_float(raw: object, default: float, low: float, high: float) -> float:
+    """阈值统一校验：非法值回退默认，越界值截断，避免环境变量导致 500。"""
+    try:
+        value = float(raw)
+    except (TypeError, ValueError):
+        return float(default)
+    return min(high, max(low, value))
+
+
 def _gate_threshold() -> float:
     value = os.environ.get(GATE_THRESHOLD_ENV)
     if value is not None:
-        return float(value)
-    return float(CONFIG.get("web", {}).get("gate_threshold", 0.5))
+        return _bounded_float(value, 0.3, 0.0, 1.0)
+    return _bounded_float(
+        CONFIG.get("web", {}).get("gate_threshold", 0.5), 0.5, 0.0, 1.0
+    )
 
 
 def _gate_tta_enabled() -> bool:
@@ -279,11 +292,17 @@ def _cnn_tta() -> str:
 
 
 def _gate_margin() -> float:
-    return float(CONFIG.get("web", {}).get("gate_margin", 0.15))
+    raw = os.environ.get(GATE_MARGIN_ENV)
+    if raw is None:
+        raw = CONFIG.get("web", {}).get("gate_margin", 0.15)
+    return _bounded_float(raw, 0.15, 0.0, 0.5)
 
 
 def _branch_low_confidence() -> float:
-    return float(CONFIG.get("web", {}).get("branch_low_confidence", 0.60))
+    raw = os.environ.get(BRANCH_LOW_CONF_ENV)
+    if raw is None:
+        raw = CONFIG.get("web", {}).get("branch_low_confidence", 0.60)
+    return _bounded_float(raw, 0.60, 0.0, 1.0)
 
 
 def _rotate(image: np.ndarray, angle: float) -> np.ndarray:
@@ -421,6 +440,8 @@ def model_status() -> dict:
         "routing_ready": bool(carrier and paper and ppt),
         "gate_threshold": _gate_threshold(),
         "gate_tta": _gate_tta_enabled(),
+        "gate_margin": _gate_margin(),
+        "branch_low_confidence": _branch_low_confidence(),
         "cnn_tta": _cnn_tta(),
     }
 
@@ -837,8 +858,15 @@ def analyze_pipeline(
         low_confidence = max(probabilities.values()) < _branch_low_confidence()
         routing["uncertain"] = bool(uncertain or low_confidence)
         routing["selected_confidence"] = float(max(probabilities.values()))
+        ordered = sorted(probabilities.values(), reverse=True)
+        routing["confidence_margin"] = (
+            float(ordered[0] - ordered[1]) if len(ordered) > 1 else 1.0
+        )
         routing["gate_margin"] = float(abs(gate_ppt - _gate_threshold()))
         routing["carrier_override"] = bool(override)
+    elif probabilities is None or carrier_probabilities is None:
+        routing["uncertain"] = True
+        routing["confidence_margin"] = 0.0
 
     scan = _apply_scan(rectified)
     scan_opencv = scan if rectified is classifier_rectified else _apply_scan(
