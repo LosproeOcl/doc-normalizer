@@ -150,7 +150,7 @@
 ├── README.md                 项目说明与总索引
 ├── CHANGELOG.md              功能、实验与文档变更记录
 ├── LICENSE                   MIT 开源许可（代码）
-├── CONTRIBUTORS.md           贡献者与 PR #1 选择性采纳记录
+├── CONTRIBUTORS.md           贡献者、评审贡献与选择性采纳记录
 ├── CONTRIBUTING.md           协作约定
 ├── docs/                     阶段设计文档
 │   ├── 00-项目立项书.md
@@ -272,7 +272,9 @@ unzip -P <口令> dataset-self-442-encrypted.zip -d data/raw_samples/
 | 可视化与报告 | 孔泽宇 | 结果组图、图表与报告排版 |
 | 工程与复现 | 李念 | 容器、命令行工具、持续集成与复现核验 |
 
-上述分工为建议方案。经组内确认后，以 `docs/05-项目计划与分工.md` 中的分工表为准。外部贡献与 PR 处理记录见 [`CONTRIBUTORS.md`](CONTRIBUTORS.md)；PR #1 的清单校验思路已选择性重写为 `scripts/check_manifest.py` 与 `scripts/check_dataset.py`，原作者张毅卓（@qingwu0731）以 Co-authored-by 记录。
+上述分工为建议方案。经组内确认后，以 `docs/05-项目计划与分工.md` 中的分工表为准。协作流程见 [`CONTRIBUTING.md`](CONTRIBUTING.md)，贡献记录见 [`CONTRIBUTORS.md`](CONTRIBUTORS.md)。
+
+2026-12-01 组内评审 PR #2–#8：模型调优 #2/#7 与前端主体改动 #3–#6/#8 未合并；仅采纳 #3 的状态栏 `aria-live` 与 #4 的 `prefers-reduced-motion` 两处非功能性改动。蒋翔恒、任万东、孔泽宇、王康琦四位作者均以 `Co-authored-by` 记入贡献记录；PR #1 的清单校验思路已重写为 `scripts/check_manifest.py` 与 `scripts/check_dataset.py`，原作者张毅卓（@qingwu0731）同样以 `Co-authored-by` 记录。
 
 ### 7.1 贡献量化
 
@@ -351,3 +353,4 @@ unzip -P <口令> dataset-self-442-encrypted.zip -d data/raw_samples/
 | 2026-11-28 | 重建 `split_v5` 并重训全部模型；v5 测试集一次性评估 93.06% / 宏 F1 92.65%，M4 交付冻结 |
 | 2026-11-28 | 开发者报告 v1.6（55 页）与《小组成员及其分工》（docs/18）、《小组成语分工技术点报告》（docs/19-技术点报告/，9 份分册）定稿；图 13 恢复 record-img 全量 10 张（7 早期 + 3 v5，图 13(a)/(b)/(c)，4+3+3 大图）；README 补充数据集 Release、贡献量化与网页/标注示例，效果图更新为无个人信息样本 |
 | 2026-11-29 | 开发者报告 v1.7：补充成员跨平台环境与 Server1 规格（区分“无 GPU 预算”与“主训机无 GPU”）、外部数据四类用途与 v4 测试集并入训练的原因；图 13 拆为单张 13(a)–(g) 并缩小 13(h)；标注检查页与偏度截图的隐私或敏感信息打码；§5.2 增补 V0–V6 演进史，§5.4 与 §8.1 改为 v5 口径并补充开发期反向代理、交付后服务器直部署 |
+| 2026-12-01 | 评审并关闭 PR #2–#8：模型调优 #2/#7 与前端主体改动 #3–#6/#8 不合并；采纳 #3 状态栏 `aria-live` 与 #4 `prefers-reduced-motion`；`CONTRIBUTORS.md` 新增评审贡献表，蒋翔恒、任万东、孔泽宇、王康琦以 `Co-authored-by` 记录 |

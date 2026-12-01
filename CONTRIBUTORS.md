@@ -1,5 +1,7 @@
 # 贡献者
 
+本文件记录项目组成员、外部贡献者以及已完成实质评审的合并请求作者。贡献按“合并/选择性采纳/评审”三类记录；项目组角色与分工见 [`README.md`](README.md) 第 7 节。
+
 ## 课程项目组
 
 项目组成员与分工见 [`README.md`](README.md) 第 7 节与 [`docs/05-项目计划与分工.md`](docs/05-项目计划与分工.md)。
@@ -25,6 +27,13 @@
 | 王康琦 [@qywkq](https://github.com/qywkq) | [#2](https://github.com/LosproeOcl/doc-normalizer/pull/2) 传统基线调参、[#3](https://github.com/LosproeOcl/doc-normalizer/pull/3) 键盘/粘贴/无障碍、[#4](https://github.com/LosproeOcl/doc-normalizer/pull/4) 响应式与焦点 | 采纳状态栏 `aria-live` 与 `prefers-reduced-motion` 规则；其余改动不合并 |
 
 上述提交使用 `Co-authored-by` 记录四位贡献者；主体功能改动未进入 `main`。
+
+## 记录方式
+
+1. 合并的 PR 在提交说明中注明 PR 编号；选择性采纳使用 `Co-authored-by` 记录原作者。
+2. 未合并但完成实质评审的 PR 记录在“评审贡献”表，不虚构代码采纳。
+3. 贡献者名单以本文件为准；GitHub contributors 图可能存在更新延迟。
+4. 新增记录须同时给出贡献者主页、PR 编号与处理结论。
 
 ## 贡献约定
 
