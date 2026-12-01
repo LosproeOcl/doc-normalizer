@@ -4,7 +4,18 @@
 
 ## 课程项目组
 
-项目组成员与分工见 [`README.md`](README.md) 第 7 节与 [`docs/05-项目计划与分工.md`](docs/05-项目计划与分工.md)。
+| 成员 | GitHub | 主要角色 |
+|---|---|---|
+| 余青阳 | [@LosproeOcl](https://github.com/LosproeOcl) | 项目负责人、架构与算法主责 |
+| 张毅卓 | [@qingwu0731](https://github.com/qingwu0731) | 数据负责人 |
+| 任万东 | [@RenWandong](https://github.com/RenWandong) | 矫正与增强 |
+| 王康琦 | [@qywkq](https://github.com/qywkq) | 传统机器学习 |
+| 蒋翔恒 | [@Jiang-Xiangheng](https://github.com/Jiang-Xiangheng) | 轻量深度学习 |
+| 张艺萧 | [@zhangyixiao123](https://github.com/zhangyixiao123) | 评估 |
+| 孔泽宇 | [@jsindkdneksn](https://github.com/jsindkdneksn) | 可视化与报告 |
+| 李念 | [@hanss0090](https://github.com/hanss0090) | 工程与复现 |
+
+完整分工见 [`README.md`](README.md) 第 7 节与 [`docs/05-项目计划与分工.md`](docs/05-项目计划与分工.md)。
 
 ## 数据层校验脚本
 
