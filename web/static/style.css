@@ -1,6 +1,6 @@
 :root {
-  --text: #444444;
-  --muted: #999999;
+  --text: #3a3a3a;
+  --muted: #5c5c5c;
   --link: #3354aa;
   --border: #e6e6e6;
   --soft: #f7f7f7;
@@ -644,6 +644,11 @@ body.public-mode #annotate-panel,
 body.public-mode #corner-panel,
 body.public-mode #review-panel {
   display: none !important;
+}
+
+::selection {
+  background: #dbeafe;
+  color: var(--text);
 }
 
 @media (prefers-reduced-motion: reduce) {

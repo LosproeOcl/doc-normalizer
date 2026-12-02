@@ -39,6 +39,16 @@
 
 上述提交使用 `Co-authored-by` 记录四位贡献者；主体功能改动未进入 `main`。
 
+
+## 2026-12-02 评审与还原
+
+| 贡献者 | 关联 PR | 处理与采纳 |
+|---|---|---|
+| 李念 [@hanss0090](https://github.com/hanss0090) | [#10](https://github.com/LosproeOcl/doc-normalizer/pull/10) 扫描页加宽与对比度 | 主体布局改动已还原；仅保留文字对比度调整（`--text`、`--muted`） |
+| 张艺萧 [@zhangyixiao123](https://github.com/zhangyixiao123) | [#9](https://github.com/LosproeOcl/doc-normalizer/pull/9) 前端样式优化 | 主体样式改动不合并；仅保留 `::selection` 选中态配色 |
+
+上述两位作者的关联提交使用 `Co-authored-by` 记录；主体样式改动未进入 `main`。
+
 ## 记录方式
 
 1. 合并的 PR 在提交说明中注明 PR 编号；选择性采纳使用 `Co-authored-by` 记录原作者。
